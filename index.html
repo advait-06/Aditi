@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>I Love You</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center}
+canvas{display:block;touch-action:none}
+#bgm-toggle{position:fixed;right:14px;bottom:14px;width:38px;height:38px;border-radius:50%;border:1px solid #ff6f91aa;background:#14060bcc;color:#ff8fab;font:15px/1 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;z-index:2;-webkit-tap-highlight-color:transparent}
+#bgm-toggle:hover,#bgm-toggle:focus-visible{border-color:#ff6f91;outline:none}
+</style>
+</head><body>
+<canvas id="c"></canvas>
+<audio id="bgm" src="music.mp3" loop preload="auto"></audio>
+<button id="bgm-toggle" type="button" aria-label="Play or pause music">♪</button>
+<script>
+const WORDS=[["English","I love you"],["Hindi","मुझे तुमसे प्यार है"],["Marathi","माझं तुझ्यावर प्रेम आहे"],["Gujarati","હું તને પ્રેમ કરું છું"],["Punjabi","ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ"],["Bengali","আমি তোমাকে ভালোবাসি"],["Tamil","நான் உன்னை காதலிக்கிறேன்"],["Telugu","నిన్ను ప్రేమిస్తున్నాను"],["Kannada","ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ"],["Malayalam","ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു"],["Odia","ମୁଁ ତୁମକୁ ଭଲ ପାଉଛି"],["Assamese","মই তোমাক ভাল পাওঁ"],["Urdu","میں تم سے محبت کرتا ہوں"],["Sanskrit","अहं त्वां प्रेमामि"],["Nepali","म तिमीलाई माया गर्छु"],["Sinhala","මම ඔයාට ආදරෙයි"],["Spanish","Te quiero"],["French","Je t'aime"],["German","Ich liebe dich"],["Italian","Ti amo"],["Portuguese","Eu te amo"],["Dutch","Ik hou van jou"],["Swedish","Jag älskar dig"],["Norwegian","Jeg elsker deg"],["Danish","Jeg elsker dig"],["Finnish","Rakastan sinua"],["Icelandic","Ég elska þig"],["Polish","Kocham cię"],["Czech","Miluji tě"],["Slovak","Milujem ťa"],["Slovenian","Ljubim te"],["Croatian","Volim te"],["Hungarian","Szeretlek"],["Romanian","Te iubesc"],["Bulgarian","Обичам те"],["Serbian","Волим те"],["Russian","Я тебя люблю"],["Ukrainian","Я тебе кохаю"],["Greek","Σ' αγαπώ"],["Albanian","Të dua"],["Lithuanian","Aš tave myliu"],["Latvian","Es tevi mīlu"],["Estonian","Ma armastan sind"],["Irish","Tá grá agam duit"],["Welsh","Rwy'n dy garu di"],["Basque","Maite zaitut"],["Catalan","T'estimo"],["Maltese","Inħobbok"],["Latin","Te amo"],["Esperanto","Mi amas vin"],["Turkish","Seni seviyorum"],["Azerbaijani","Mən səni sevirəm"],["Uzbek","Men seni sevaman"],["Kazakh","Мен сені сүйемін"],["Mongolian","Би чамд хайртай"],["Armenian","Ես քեզ սիրում եմ"],["Georgian","მიყვარხარ"],["Arabic","أحبك"],["Persian","دوستت دارم"],["Pashto","زه تا سره مینه لرم"],["Hebrew","אני אוהב אותך"],["Chinese","我爱你"],["Japanese","愛してる"],["Korean","사랑해"],["Thai","ฉันรักเธอ"],["Lao","ຂ້ອຍຮັກເຈົ້າ"],["Khmer","ខ្ញុំស្រលាញ់អ្នក"],["Burmese","ချစ်တယ်"],["Vietnamese","Anh yêu em"],["Indonesian","Aku cinta kamu"],["Filipino","Mahal kita"],["Swahili","Nakupenda"],["Zulu","Ngiyakuthanda"],["Afrikaans","Ek is lief vir jou"],["Amharic","እወድሃለሁ"],["Somali","Waan ku jecelahay"],["Hausa","Ina sonka"],["Yoruba","Mo nifẹ rẹ"],["Igbo","Ahụrụ m gị n'anya"],["Maori","Aroha ana ahau ki a koe"],["Hawaiian","Aloha wau iā ʻoe"],["Hinglish","Main tumse pyaar karta hoon"]],N=WORDS.length;
+
+// Photo setup: put your photo next to this file and name it photo.jpg.
+const PHOTO_SRC='photo.jpg';
+// Where the face sits in your photo (0 = left/top edge, 1 = right/bottom edge).
+// Nudge these if the face is not centred in the zoomed-out portrait.
+const FOCUS=[.5,.46];
+// Colour-reveal hot spots on your face, as fractions of the photo's width and height.
+// Order: ear, eyes, lips, cheek, wrist.
+const SPOT_SRC=[["ear",.344,.461],["eyes",.5,.427],["lips",.481,.503],["cheek",.389,.484],["wrist",.519,.563]];
+
+const F='Georgia,"Noto Serif",serif',M='ui-monospace,Menlo,Consolas,monospace',S='system-ui,sans-serif';
+const c=document.getElementById('c'),x=c.getContext('2d');
+const clamp=v=>Math.max(0,Math.min(1,v)),ease=v=>{v=clamp(v);return v*v*(3-2*v)},lerp=(a,b,t)=>a+(b-a)*t;
+const span=(t,a,b,f=.5)=>Math.min(ease((t-a)/f),ease((b-t)/f));
+const cv=(w,h)=>{const o=document.createElement('canvas');o.width=w;o.height=h;return o};
+const AW=360,AH=394,H=452,B=4,FS=3.3,SX=180,SY=170,K0=25;
+let SPOTS=[],gray=null,col=null;
+let layout=[],wallB,maskB,photoB,pinkB,scale=1,t0=null,user=null,userAt=-99,T=0;
+
+function makeLayout(){const m=cv(1,1).getContext('2d');m.font='700 '+FS*10+'px '+F;const wid=s=>m.measureText(s).width/10;
+ const mid=wid("I love you");
+ layout=[{s:"I",x:SX-mid/2,y:SY,w:wid("I"),c:0},{s:'love',x:SX-mid/2+wid("I "),y:SY,w:wid('love'),c:1},{s:'you',x:SX-mid/2+wid("I love "),y:SY,w:wid('you'),c:0}];
+ for(let r=-52,n=0;r<=69;r++){const y=SY+r*FS*1.08;let q=-((r*37%23+23)%23);for(;q<AW;n++){const s=WORDS[(n*13+(r+99)*7)%N][1],w=wid(s);
+   if(!(r===0&&q<SX+mid/2+1&&q+w>SX-mid/2-1))layout.push({s,x:q,y,w,c:(n*5+r+99)%3?0:1});q+=w+FS*.28}}}
+function words(g,white,pink){g.font='700 '+FS+'px '+F;g.textBaseline='middle';g.textAlign='left';for(const o of layout){g.fillStyle=o.c?pink:white;g.fillText(o.s,o.x,o.y)}}
+function bitmaps(){const W=AW*B,Hh=AH*B;
+ wallB=cv(W,Hh);let g=wallB.getContext('2d');g.scale(B,B);words(g,'#f4eef0','#ff6f91');
+ maskB=cv(W,Hh);g=maskB.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,Hh);g.scale(B,B);words(g,'#fff','#ddd');
+ photoB=cv(W,Hh);g=photoB.getContext('2d');g.drawImage(gray,0,0,W,Hh);g.globalCompositeOperation='multiply';g.drawImage(maskB,0,0);
+ g.globalCompositeOperation='lighter';g.drawImage(photoB,0,0);g.globalAlpha=.45;g.drawImage(gray,0,0,W,Hh);
+ pinkB=cv(W,Hh);g=pinkB.getContext('2d');g.drawImage(photoB,0,0);g.globalCompositeOperation='multiply';g.fillStyle='#ff85a8';g.fillRect(0,0,W,Hh)}
+function resize(){const d=Math.min(devicePixelRatio||1,2.5);scale=Math.min(innerWidth/AW,innerHeight/H);c.width=AW*scale*d;c.height=H*scale*d;
+ c.style.width=AW*scale+'px';c.style.height=H*scale+'px';x.setTransform(scale*d,0,0,scale*d,0,0)}
+function txt(s,px,py,size,color,a=1,o={}){if(a<=0)return;x.save();x.globalAlpha=clamp(a)*x.globalAlpha;x.textAlign=o.align||'center';x.textBaseline='middle';
+ x.font=(o.st||'400')+' '+size+'px '+(o.f||F);x.fillStyle=color;if(o.glow){x.shadowColor=color;x.shadowBlur=o.glow;x.fillText(s,px,py)}x.fillText(s,px,py);x.restore()}
+
+// Crop the photo to the same portrait proportion as the original canvas, centred on FOCUS.
+function cropInfo(sw,sh){const ar=AW/AH;let cw=sw,ch=sw/ar;if(ch>sh){ch=sh;cw=sh*ar}
+ return{cw,ch,sx:Math.max(0,Math.min(sw-cw,FOCUS[0]*sw-cw/2)),sy:Math.max(0,Math.min(sh-ch,FOCUS[1]*sh-ch/2))}}
+// Build the colour and black-and-white versions of the photo once, at load time.
+function prepare(img){const sw=img.naturalWidth,sh=img.naturalHeight,cr=cropInfo(sw,sh);const W=AW*B,Hh=AH*B;
+ col=cv(W,Hh);col.getContext('2d').drawImage(img,cr.sx,cr.sy,cr.cw,cr.ch,0,0,W,Hh);
+ gray=cv(W,Hh);const g=gray.getContext('2d');g.drawImage(col,0,0);
+ g.globalCompositeOperation='saturation';g.fillStyle='#808080';g.fillRect(0,0,W,Hh);g.globalCompositeOperation='source-over';
+ SPOTS=SPOT_SRC.map(([n,nx,ny])=>[n,(nx*sw-cr.sx)/cr.cw*AW,(ny*sh-cr.sy)/cr.ch*AH])}
+
+// zoom between the whole portrait (z=0) and the big "I love you" (z=1)
+function zoomCam(z){const k=Math.pow(K0,z),hw=AW/2/k,hh=AH/2/k,p=ease(z*3);
+ return{k,x:Math.max(hw,Math.min(AW-hw,lerp(AW/2,SX,p))),y:Math.max(hh,Math.min(AH-hh,lerp(AH/2,SY,p)))}}
+const spotCv=cv(320,320);
+function colourSpot(px,py,a){const r=72,g=spotCv.getContext('2d'),iw=col.width/AW,ih=col.height/AH;
+ g.globalCompositeOperation='source-over';g.clearRect(0,0,320,320);g.drawImage(col,(px-r)*iw,(py-r)*ih,2*r*iw,2*r*ih,0,0,320,320);
+ g.globalCompositeOperation='multiply';g.globalAlpha=.2;g.drawImage(maskB,(px-r)*B,(py-r)*B,2*r*B,2*r*B,0,0,320,320);g.globalAlpha=1;
+ const gr=g.createRadialGradient(160,160,30,160,160,160);gr.addColorStop(.3,'#000');gr.addColorStop(1,'#0000');g.globalCompositeOperation='destination-in';g.fillStyle=gr;g.fillRect(0,0,320,320);
+ x.save();x.globalAlpha=a;x.drawImage(spotCv,px-r,py-r,2*r,2*r);x.globalCompositeOperation='lighter';
+ const gl=x.createRadialGradient(px,py,0,px,py,r*.6);gl.addColorStop(0,'#ff2e7826');gl.addColorStop(1,'#ff2e7800');x.fillStyle=gl;x.fillRect(px-r,py-r,2*r,2*r);x.restore()}
+function floatWords(px,py,a,t,seed){ // words that lift off the face around the pointer
+ for(let i=0;i<10;i++){const an=i*2.4+t*.25*(i%2?1:-1),d=30+(i*11%44)+Math.sin(t*2+i)*3,s=10-d*.07+(i%3);
+  txt(WORDS[(seed*11+i*5)%N][1],px+Math.cos(an)*d*1.35,py+Math.sin(an)*d*.8+8,s,i%3?'#ffe9ee':'#ff5c8a',a*(1-d/100),{st:'700',glow:i%3?0:6})}}
+const BAR=['WORD','PORTRAIT','EAR','EYES','LIPS','CHEEK','WRIST','LOVE'];
+
+function frame(now){if(t0===null)t0=now;const t=T=window.AT??((now-t0)/1000)%24;x.fillStyle='#030104';x.fillRect(0,0,AW,H);
+ x.save();x.beginPath();x.rect(0,0,AW,AH);x.clip();x.fillStyle='#000';x.fillRect(0,0,AW,AH);
+ const manual=user&&Math.abs(t-userAt)<3&&t>4.6&&t<20.5;
+ let cam,cur=null,idx=0;
+ if(t<4.6)cam=zoomCam(1-ease(t/4.6));
+ else if(t>=20.8)cam=zoomCam(ease((t-20.8)/3.2));
+ else{cam={k:1,x:AW/2,y:AH/2};
+  if(t>=6.2&&t<18){const u=(t-6.2)/2.16;idx=Math.min(4,Math.floor(u));const e=ease((u-idx)*2),p=SPOTS[idx],q=idx?SPOTS[idx-1]:[0,AW*.8,AH*.85],back=ease((t-17)/1);
+   cur={x:lerp(q[1],p[1],e),y:lerp(q[2],p[2],e)};
+   const k=(idx?2.5-Math.sin(Math.PI*clamp((u-idx)*2))*.6:lerp(1,2.5,e));cam={k:lerp(k,1,back),x:lerp(cur.x,AW/2,back),y:lerp(cur.y,AH/2,back)};
+   if(!idx){cam.x=lerp(AW/2,cur.x,e);cam.y=lerp(AH/2,cur.y,e)}
+   cam.x=lerp(cam.x+Math.sin(t*1.3)*3,cam.x,back)}}
+ if(manual){cam={k:1,x:AW/2,y:AH/2};cur=user.y<AH?{x:user.x,y:user.y}:null}
+ x.save();x.translate(AW/2,AH/2);x.scale(cam.k,cam.k);x.translate(-cam.x,-cam.y);
+ const toWall=t>=20.8?ease((t-20.8)/1.4):1-ease((t-2.4)/2); // 1 = plain words, 0 = photo
+ if(cam.k>4){x.globalAlpha=Math.max(toWall,.001);x.font='700 '+FS+'px '+F;x.textBaseline='middle';x.textAlign='left';x.shadowColor='#ff8fab';x.shadowBlur=6;
+  const hw=AW/2/cam.k,hh=AH/2/cam.k;for(const o of layout){if(o.x>cam.x+hw||o.x+o.w<cam.x-hw||Math.abs(o.y-cam.y)>hh+FS)continue;x.fillStyle=o.c?'#ff6f91':'#fff';x.fillText(o.s,o.x,o.y)}x.shadowBlur=0}
+ else{x.globalAlpha=toWall;x.drawImage(wallB,0,0,AW,AH)}
+ const tint=t<6?1-ease((t-3.6)/1.4):0;
+ x.globalAlpha=1-toWall;x.drawImage(photoB,0,0,AW,AH);if(tint){x.globalAlpha=(1-toWall)*tint;x.drawImage(pinkB,0,0,AW,AH)}x.globalAlpha=1;
+ if(cur&&cur.y<AH)colourSpot(cur.x,cur.y,manual?1:span(t,6.2,17.8));
+ x.restore();
+ // pointer, floating words, language label
+ if(cur){const px=(cur.x-cam.x)*cam.k+AW/2,py=(cur.y-cam.y)*cam.k+AH/2,a=manual?1:span(t,6.4,17.4);
+  const seed=manual?Math.floor(cur.x/22)*3+Math.floor(cur.y/22)*7:idx*9+1,w=WORDS[manual?seed%N:[1,19,56,9,N-1][idx]];
+  floatWords(px,py,a,t,seed);txt(w[1],Math.max(80,Math.min(280,px)),py-42,26,'#ff4f86',a,{st:'700',glow:10});
+  const label=w[0].toUpperCase()+' · '+w[1];x.save();x.font='600 9px '+S;const lw=x.measureText(label).width+14,lx=Math.min(px+12,AW-lw-4),ly=Math.min(py+14,AH-40);
+  x.globalAlpha=a;x.fillStyle='#14060bdd';x.strokeStyle='#ff6f91';x.beginPath();x.roundRect?x.roundRect(lx,ly,lw,18,9):x.rect(lx,ly,lw,18);x.fill();x.stroke();txt(label,lx+lw/2,ly+9.5,9,'#fff',1,{f:S,st:'600'});
+  x.translate(px,py);x.fillStyle='#fff';x.strokeStyle='#000';x.beginPath();[[0,0],[0,15],[4,11],[7,17],[10,16],[7,10],[12,10]].forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.fill();x.stroke();x.restore()}
+ // captions
+ x.save();x.globalAlpha=span(t,1.6,6.6);x.fillStyle='#000000b0';x.filter='blur(6px)';x.fillRect(20,30,320,24);x.restore();
+ txt('every word, a different language...',180,42,19,'#fff',span(t,1.6,4.9),{st:'italic 400',glow:6});
+ txt('...and every word says I love you.',180,42,19,'#fff',span(t,4.9,6.6,.35),{st:'italic 400',glow:6});
+ if(t>17.3&&t<21.2){const b=(t%1)/1,beat=1+.12*Math.exp(-(((b-.12)/.06)**2))+.08*Math.exp(-(((b-.36)/.06)**2));
+  x.save();x.translate(180,338);x.scale(beat,beat);txt('I love you',0,0,36,'#ff1f55',span(t,17.3,21.2),{st:'italic 700',glow:14+110*(beat-1)});x.restore()}
+ // head-up text and progress bar
+ txt('I_LOVE_YOU',9,11,6,'#ffffff80',1,{align:'left',f:M});txt('langs '+N,9,20,6,'#ffffff80',1,{align:'left',f:M});
+ txt('● '+(t<4.6?'ZOOM OUT':t<6.2?'PORTRAIT':t<17?'CURSOR ▸ colour · shine':t<20.8?'I LOVE YOU ▸ beat':'ZOOM IN'),351,11,6,'#ffffff90',1,{align:'right',f:M});
+ BAR.forEach((b,i)=>txt(b,22+i*45,377,6,i/8<=t/24?'#fff':'#ffffff60',1,{f:M}));x.fillStyle='#ffffff25';x.fillRect(10,385,340,1.5);x.fillStyle='#ff3b6b';x.fillRect(10,385,340*t/24,1.5);
+ x.restore();
+ // caption under the portrait
+ txt("POV: I couldn't say I love you out loud...",180,407,12,'#fff',1,{f:S,st:'600'});txt('so I wrote it in every language 💗',180,423,12,'#fff',1,{f:S,st:'600'});
+ txt('I LOVE YOU IN '+N+' LANGUAGES',180,444,7,'#ffffff90',1,{f:M});
+ requestAnimationFrame(frame)}
+const move=e=>{const b=c.getBoundingClientRect();user={x:(e.clientX-b.left)/scale,y:(e.clientY-b.top)/scale};userAt=T};
+c.addEventListener('pointermove',move);c.addEventListener('pointerdown',move);
+
+// Start once the photo has loaded and been prepared.
+addEventListener('resize',resize);resize();
+const photo=new Image();
+photo.onload=()=>{prepare(photo);makeLayout();bitmaps();requestAnimationFrame(frame)};
+photo.onerror=()=>{x.fillStyle='#000';x.fillRect(0,0,AW,H);txt('add photo.jpg next to index.html',AW/2,AH/2,12,'#ff6f91',1,{f:S,st:'600'})};
+photo.src=PHOTO_SRC;
+
+// Background music: loops, starts on the first interaction, toggled by the button.
+const bgm=document.getElementById('bgm'),btn=document.getElementById('bgm-toggle');
+let musicOn=true;
+const showState=()=>{btn.textContent=bgm.paused?'♪':'❚❚';btn.setAttribute('aria-pressed',String(!bgm.paused))};
+const playMusic=()=>{if(!musicOn||!bgm.paused)return;bgm.play().catch(()=>{})};
+btn.addEventListener('pointerdown',e=>e.stopPropagation());
+btn.addEventListener('click',()=>{if(bgm.paused){musicOn=true;playMusic()}else{musicOn=false;bgm.pause()}});
+const firstInteraction=e=>{if(e.target!==btn)playMusic()};
+['pointerdown','keydown','touchend'].forEach(ev=>addEventListener(ev,firstInteraction,{passive:true}));
+bgm.addEventListener('play',showState);bgm.addEventListener('pause',showState);
+bgm.addEventListener('error',()=>{btn.hidden=true});
+showState();
+</script></body></html>
